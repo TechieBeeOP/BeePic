@@ -1,0 +1,8 @@
+{
+  "name": "Remix BeePic Gallery",
+  "description": "A lightweight, ultra-fast, offline-first Android photo gallery app featuring customizable themes, dual UI design styles, and zero bloat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

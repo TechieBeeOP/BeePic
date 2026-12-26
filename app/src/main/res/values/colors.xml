@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="beepic_dusty_plum">#FF8A5A7C</color>
+    <color name="beepic_teal">#FF00A8B5</color>
+    <color name="beepic_splash_bg">#FFFFFFFF</color>
+    <color name="beepic_splash_bg_dark">#FF000000</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
