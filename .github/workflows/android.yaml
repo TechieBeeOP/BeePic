@@ -105,6 +105,17 @@ jobs:
       - name: Build Release APK
         shell: bash
         run: |
+          set -euo pipefail
+          if [ ! -f "./gradlew" ]; then
+            echo "gradlew missing, checking repo contents..."
+            ls -la
+            if command -v gradle >/dev/null 2>&1; then
+              gradle wrapper --no-daemon
+            else
+              echo "ERROR: gradlew and system gradle both missing. Unpack beepic.zip first."
+              exit 1
+            fi
+          fi
           chmod +x ./gradlew
           ./gradlew :app:assembleRelease --no-daemon
 
