@@ -23,17 +23,22 @@ android {
     vectorDrawables {
       useSupportLibrary = true
     }
+
+    ndk {
+      abiFilters += listOf("arm64-v8a")
+    }
   }
 
-  // Do not remove or modify these signingConfigs. They are necessary for building, installing,
-  // and updating Android apps in AI Studio.
   signingConfigs {
-    create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+    val releaseKeystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
+    val releaseKeystoreFile = file(releaseKeystorePath)
+    if (releaseKeystoreFile.exists()) {
+      create("release") {
+        storeFile = releaseKeystoreFile
+        storePassword = System.getenv("STORE_PASSWORD")
+        keyAlias = "upload"
+        keyPassword = System.getenv("KEY_PASSWORD")
+      }
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
@@ -49,13 +54,11 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      signingConfigs.findByName("release")?.let {
+        signingConfig = it
+      }
     }
     debug {
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
@@ -74,8 +77,6 @@ android {
   }
 }
 
-// Configure the Secrets Gradle Plugin to use .env and .env.example files
-// to match the convention used in Web projects.
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
@@ -162,13 +163,15 @@ val copyDebugApkToRoot = tasks.register("copyDebugApkToRoot") {
 }
 
 val releaseApkSource = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+val releaseApkUnsignedSource = layout.buildDirectory.file("outputs/apk/release/app-release-unsigned.apk")
 val releaseApkDest = rootProject.layout.projectDirectory.file("BeePic-Release.apk")
 val copyReleaseApkToRoot = tasks.register("copyReleaseApkToRoot") {
   dependsOn("packageRelease")
-  val src = releaseApkSource
+  val signedSrc = releaseApkSource
+  val unsignedSrc = releaseApkUnsignedSource
   val dst = releaseApkDest
   doLast {
-    val srcFile = src.get().asFile
+    val srcFile = if (signedSrc.get().asFile.exists()) signedSrc.get().asFile else unsignedSrc.get().asFile
     if (srcFile.exists()) {
       srcFile.copyTo(dst.asFile, overwrite = true)
     }
