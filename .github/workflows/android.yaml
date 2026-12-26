@@ -42,22 +42,22 @@ jobs:
           if [ -n "$SRC_LOGO" ]; then
             mkdir -p app/src/main/res/mipmap-anydpi-v26 app/src/main/res/values
             cat > app/src/main/res/values/beepic_icon_colors.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <color name="beepic_icon_bg">#0E7490</color>
-          </resources>
-          EOF
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="beepic_icon_bg">#0E7490</color>
+</resources>
+EOF
             cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/beepic_icon_bg" />
-              <foreground>
-                  <inset
-                      android:drawable="@drawable/beepic_logo_safe"
-                      android:inset="20%" />
-              </foreground>
-          </adaptive-icon>
-          EOF
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/beepic_icon_bg" />
+    <foreground>
+        <inset
+            android:drawable="@drawable/beepic_logo_safe"
+            android:inset="20%" />
+    </foreground>
+</adaptive-icon>
+EOF
             cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
             if command -v convert >/dev/null 2>&1; then
@@ -84,35 +84,44 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .keystore/beepic-release.jks
-          key: beepic-release-keystore-v1
+          key: beepic-release-keystore-v2
 
       - name: Generate Keystore on Cache Miss
         if: steps.keystore_cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
+          rm -rf .keystore
           mkdir -p .keystore
           keytool -genkeypair -v \
             -keystore .keystore/beepic-release.jks \
+            -storetype PKCS12 \
             -alias beepic \
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
             -storepass beepic_store_pass \
-            -keypass beepic_key_pass \
+            -keypass beepic_store_pass \
             -dname "CN=BeePic, OU=BEE, O=BeePic, L=Rajshahi, S=Rajshahi, C=BD"
+
+      - name: Verify Keystore Alias & Password
+        shell: bash
+        run: |
+          set -euo pipefail
+          keytool -list -v \
+            -keystore .keystore/beepic-release.jks \
+            -alias beepic \
+            -storepass beepic_store_pass >/dev/null
 
       - name: Build Release APK
         shell: bash
         run: |
           set -euo pipefail
           if [ ! -f "./gradlew" ]; then
-            echo "gradlew missing, checking repo contents..."
-            ls -la
             if command -v gradle >/dev/null 2>&1; then
               gradle wrapper --no-daemon
             else
-              echo "ERROR: gradlew and system gradle both missing. Unpack beepic.zip first."
+              echo "ERROR: gradlew and system gradle both missing."
               exit 1
             fi
           fi
@@ -124,14 +133,14 @@ jobs:
         run: |
           set -euo pipefail
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
-          RAW_APK=$(find app/build/outputs/apk/release -name "*-unsigned.apk" -o -name "*.apk" | head -n 1)
+          RAW_APK=$(find app/build/outputs/apk/release -name "*-unsigned.apk" -o -name "*.apk" | grep -v "aligned.apk" | head -n 1)
           test -n "$RAW_APK"
           "$BUILD_TOOLS/zipalign" -f -p 4 "$RAW_APK" app/build/outputs/apk/release/aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks .keystore/beepic-release.jks \
             --ks-key-alias beepic \
             --ks-pass pass:beepic_store_pass \
-            --key-pass pass:beepic_key_pass \
+            --key-pass pass:beepic_store_pass \
             --out ./BeePic.apk \
             app/build/outputs/apk/release/aligned.apk
           "$BUILD_TOOLS/apksigner" verify --print-certs ./BeePic.apk
