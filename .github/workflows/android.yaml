@@ -28,7 +28,7 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: Apply Safe-Zone Adaptive Icon
+      - name: Apply Clean Adaptive Icon (logo.jpg)
         shell: bash
         run: |
           set -euo pipefail
@@ -49,34 +49,29 @@ jobs:
           printf '%s\n' \
             '<?xml version="1.0" encoding="utf-8"?>' \
             '<resources>' \
-            '    <color name="beepic_icon_bg">#0E7490</color>' \
+            '    <color name="beepic_icon_bg">#0D5C75</color>' \
             '</resources>' > app/src/main/res/values/beepic_icon_colors.xml
 
           printf '%s\n' \
             '<?xml version="1.0" encoding="utf-8"?>' \
             '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' \
             '    <background android:drawable="@color/beepic_icon_bg" />' \
-            '    <foreground>' \
-            '        <inset' \
-            '            android:drawable="@drawable/beepic_logo_safe"' \
-            '            android:inset="20%" />' \
-            '    </foreground>' \
+            '    <foreground android:drawable="@mipmap/ic_launcher_foreground" />' \
             '</adaptive-icon>' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 
           cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
           if command -v convert >/dev/null 2>&1; then
-            convert "$SRC_LOGO" -gravity center -crop 78%x78%+0+0 +repage -resize 512x512 app/src/main/res/drawable/beepic_logo_safe.png
-            for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            for pair in "mdpi:108" "hdpi:162" "xhdpi:216" "xxhdpi:324" "xxxhdpi:432"; do
               d="${pair%%:*}"
               px="${pair##*:}"
-              pad=$((px / 5))
-              inner=$((px - pad * 2))
+              inner=$((px * 66 / 100))
               mkdir -p "app/src/main/res/mipmap-$d"
-              convert "$SRC_LOGO" -gravity center -crop 78%x78%+0+0 +repage -resize "${inner}x${inner}" \
-                -gravity center -background "#0E7490" -extent "${px}x${px}" \
-                "app/src/main/res/mipmap-$d/ic_launcher.png"
-              cp "app/src/main/res/mipmap-$d/ic_launcher.png" "app/src/main/res/mipmap-$d/ic_launcher_round.png"
+              convert "$SRC_LOGO" -resize "${inner}x${inner}" \
+                -gravity center -background transparent -extent "${px}x${px}" \
+                "app/src/main/res/mipmap-$d/ic_launcher_foreground.png"
+              convert -size "${px}x${px}" "xc:#0D5C75" \
+                "app/src/main/res/mipmap-$d/ic_launcher_background.png"
             done
           else
             cp "$SRC_LOGO" app/src/main/res/drawable/beepic_logo_safe.png
@@ -153,8 +148,7 @@ jobs:
             --out ./BeePic.apk \
             app/build/outputs/apk/release/aligned.apk
           "$BUILD_TOOLS/apksigner" verify --print-certs ./BeePic.apk
-          cp -f ./BeePic.apk ./BeePic-Release.apk
-          ls -lh ./BeePic.apk ./BeePic-Release.apk
+          ls -lh ./BeePic.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -163,16 +157,12 @@ jobs:
           path: BeePic.apk
           if-no-files-found: error
 
-      - name: Commit BeePic.apk to root
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f BeePic.apk BeePic-Release.apk
-          if git diff --cached --quiet; then
-            echo "BeePic.apk unchanged."
-            exit 0
-          fi
-          git commit -m "build: update signed BeePic.apk [skip ci]"
-          git push
+      - name: Publish Signed APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: BeePic v1.0.${{ github.run_number }}
+          body: |
+            Automated signed release build for **BeePic** (`bee.picture.op`, `arm64-v8a`, R8 + resource shrinking enabled).
+          files: BeePic.apk
+          make_latest: true
