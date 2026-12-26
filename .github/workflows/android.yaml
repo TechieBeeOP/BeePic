@@ -1,11 +1,6 @@
 name: Build & Sign BeePic APK
 
 on:
-  push:
-    branches: [ main, master ]
-    paths-ignore:
-      - '**.md'
-      - '.github/workflows/unzip.yml'
   workflow_dispatch:
 
 permissions:
@@ -47,22 +42,22 @@ jobs:
           if [ -n "$SRC_LOGO" ]; then
             mkdir -p app/src/main/res/mipmap-anydpi-v26 app/src/main/res/values
             cat > app/src/main/res/values/beepic_icon_colors.xml <<'EOF'
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="beepic_icon_bg">#0E7490</color>
-</resources>
-EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="beepic_icon_bg">#0E7490</color>
+          </resources>
+          EOF
             cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
-<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/beepic_icon_bg" />
-    <foreground>
-        <inset
-            android:drawable="@drawable/beepic_logo_safe"
-            android:inset="20%" />
-    </foreground>
-</adaptive-icon>
-EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/beepic_icon_bg" />
+              <foreground>
+                  <inset
+                      android:drawable="@drawable/beepic_logo_safe"
+                      android:inset="20%" />
+              </foreground>
+          </adaptive-icon>
+          EOF
             cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
             if command -v convert >/dev/null 2>&1; then
