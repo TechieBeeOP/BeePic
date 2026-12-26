@@ -1,0 +1,55 @@
+name: Unzip beepic.zip
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract beepic.zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f "beepic.zip" ]; then
+            echo "beepic.zip not found in repository root."
+            exit 1
+          fi
+
+          TMP_DIR=".unzip_tmp"
+          rm -rf "$TMP_DIR"
+          mkdir -p "$TMP_DIR"
+          unzip -q "beepic.zip" -d "$TMP_DIR"
+
+          ENTRY_COUNT=$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 | wc -l)
+          SRC_ROOT="$TMP_DIR"
+          if [ "$ENTRY_COUNT" -eq 1 ]; then
+            ONLY_ENTRY=$(find "$TMP_DIR" -mindepth 1 -maxdepth 1)
+            if [ -d "$ONLY_ENTRY" ]; then
+              SRC_ROOT="$ONLY_ENTRY"
+            fi
+          fi
+
+          rsync -a --exclude='.github/workflows/' "$SRC_ROOT/" ./
+          rm -rf "$TMP_DIR" "beepic.zip"
+
+      - name: Commit and push extracted files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git reset -- .github/workflows/ || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: unpack beepic.zip [skip ci]"
+          git push
